@@ -27,7 +27,7 @@ export default function Overlay() {
   return (
     <div className="ui">
       <header className="bar">
-        <span className="brand">Happy New Year<small>A garden that never wilts</small></span>
+        <span className="brand">Happy New Year<small>A garden that never wilts · Abhi</small></span>
         <nav>
           <button className="pill" onClick={toggleSound} aria-pressed={sound} title="Nature sounds">
             {sound ? Icon.soundOn : Icon.soundOff}<span>{sound ? 'Sound on' : 'Sound off'}</span>
