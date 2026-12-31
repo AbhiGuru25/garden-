@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useCallback, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import * as THREE from 'three'
 import World from './World'
@@ -6,6 +6,7 @@ import Overlay from './ui/Overlay'
 import { REEL, CODE, SCENE_H } from './night/tod'
 import { CodeEditor } from './night/CodeEditor'
 import { ReelOverlay } from './night/Reel'
+import { useValley } from './store'
 
 const params = new URLSearchParams(window.location.search)
 const isRender = params.has('render')
@@ -23,6 +24,24 @@ const baseFov = CODE ? 48 : isPortrait ? 68 : 55
 
 export default function App() {
   const [lost, setLost] = useState(false)
+  const phase = useValley((s) => s.phase)
+  const fading = useValley((s) => s.fading)
+  const switching = useRef(false)
+  const isReel = REEL || phase === 'reel'
+
+  const switchPhase = useCallback((nextPhase) => {
+    if (REEL || switching.current) return
+    switching.current = true
+    useValley.getState().set({ fading: true })
+    setTimeout(() => {
+      useValley.getState().set({ phase: nextPhase, fromReel: nextPhase === 'explore', focus: null })
+      setTimeout(() => {
+        useValley.getState().set({ fading: false })
+        switching.current = false
+      }, 160)
+    }, 620)
+  }, [])
+
   return (
     <>
       <div style={CODE ? { position: 'fixed', left: 0, top: 0, width: '100%', height: SCENE_H } : { position: 'fixed', inset: 0 }}>
@@ -44,10 +63,19 @@ export default function App() {
         }}
       >
         <Suspense fallback={null}>
-          <World quality={quality} />
+          <World quality={quality} onReelEnd={() => switchPhase('explore')} />
         </Suspense>
       </Canvas>
       </div>
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 40,
+          background: '#111622',
+          opacity: fading ? 1 : 0,
+          transition: 'opacity 0.6s ease',
+        }}
+      />
       {lost && (
         <div style={{ position: 'fixed', inset: 0, display: 'grid', placeItems: 'center', background: '#111622', color: '#fff', fontFamily: 'Manrope, system-ui, sans-serif', textAlign: 'center', padding: 24, zIndex: 50 }}>
           <div>
@@ -58,7 +86,11 @@ export default function App() {
         </div>
       )}
       {CODE && <><style>{'html,body,#root{background:#000 !important}'}</style><CodeEditor /></>}
-      {REEL ? <ReelOverlay /> : <Overlay />}
+      {isReel ? (
+        <ReelOverlay showSkip={!REEL} onSkip={() => switchPhase('explore')} />
+      ) : (
+        <Overlay onReplay={!REEL ? () => switchPhase('reel') : undefined} />
+      )}
     </>
   )
 }

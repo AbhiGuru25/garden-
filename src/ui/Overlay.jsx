@@ -10,6 +10,7 @@ const Icon = {
   zoomIn: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" strokeWidth="2" /></svg>,
   zoomOut: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" fill="none" strokeWidth="2" /></svg>,
   reset: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.5M4 4v4.5h4.5" fill="none" strokeWidth="1.8" /></svg>,
+  play: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>,
 }
 
 const hold = (key, dir) => ({
@@ -19,7 +20,7 @@ const hold = (key, dir) => ({
   onPointerCancel: () => { live[key] = 0 },
 })
 
-export default function Overlay() {
+export default function Overlay({ onReplay }) {
   const { started, scrolled, focus, sound, set } = useValley()
   const toggleSound = () => { setAmbience(!sound); set({ sound: !sound }) }
   const toggleFull = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())
@@ -29,6 +30,11 @@ export default function Overlay() {
       <header className="bar">
         <span className="brand">Happy New Year<small>A garden that never wilts · Abhi</small></span>
         <nav>
+          {onReplay && (
+            <button className="pill" onClick={onReplay} title="Watch video again">
+              {Icon.play}<span>Replay</span>
+            </button>
+          )}
           <button className="pill" onClick={toggleSound} aria-pressed={sound} title="Nature sounds">
             {sound ? Icon.soundOn : Icon.soundOff}<span>{sound ? 'Sound on' : 'Sound off'}</span>
           </button>

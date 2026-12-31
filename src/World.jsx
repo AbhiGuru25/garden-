@@ -1,6 +1,6 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { EffectComposer, Bloom, Vignette, DepthOfField } from '@react-three/postprocessing'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Terrain, Grass, SpriteFlowers, LeafSprites, SpriteScale, Sky, Clouds, SUN, FOG } from './world/Landscape'
 import { Pollen, DriftingPetals, LightRays } from './world/Atmosphere'
 import Flowers from './flowers/Flowers'
@@ -9,7 +9,7 @@ import Butterflies from './creatures/Butterflies'
 import Rabbits from './creatures/Rabbits'
 import CameraDirector from './camera/CameraDirector'
 import { windUniforms } from './shaders/wind'
-import { live } from './store'
+import { live, useValley } from './store'
 import { REEL, reel, tod } from './night/tod'
 import { NightGrade } from './night/NightGrade'
 import Fireflies from './night/Fireflies'
@@ -17,7 +17,7 @@ import NightFlowers from './night/NightFlowers'
 import FireflyHearts from './night/FireflyHearts'
 import DayNightFlowers from './night/DayNightFlowers'
 import RealGrass from './night/RealGrass'
-import { ReelDriver, ReelCamera, updateOverlay } from './night/Reel'
+import { ReelDriver, ReelPlayer, ReelCamera, resetDayTime, updateOverlay } from './night/Reel'
 import * as THREE from 'three'
 
 const QUALITY = {
@@ -26,11 +26,11 @@ const QUALITY = {
   high: { flowers: 1, grass: 140000, realGrass: 200000, sprites: 380000, leaves: 240000, butterflies: 24, shadows: 2048, dof: true, msaa: 4, fireflyText: 7500 },
 }
 
-function Clock() {
+function Clock({ isReel }) {
   useFrame((_, dt) => {
-    live.time = REEL ? 40 + reel.t : live.time + Math.min(dt, 0.05)   // reel mode: time comes from the frame number
+    live.time = isReel ? 40 + reel.t : live.time + Math.min(dt, 0.05)   // reel mode: time comes from the frame number
     windUniforms.uTime.value = live.time
-    if (REEL) updateOverlay(reel.t)
+    if (isReel) updateOverlay(reel.t)
   }, -10)
   return null
 }
@@ -60,11 +60,20 @@ function Sun({ mapSize }) {
 
 const FX = new URLSearchParams(window.location.search).get('fx') !== '0' // ?fx=0 turns off post effects (debugging)
 
-export default function World({ quality = 'high' }) {
+export default function World({ quality = 'high', onReelEnd }) {
   const q = QUALITY[quality] || QUALITY.high
+  const phase = useValley((s) => s.phase)
+  const fromReel = useValley((s) => s.fromReel)
+  const isReel = REEL || phase === 'reel'
+  const { scene } = useThree()
+
+  useEffect(() => {
+    if (!isReel) resetDayTime(scene)
+  }, [isReel, scene])
+
   return (
     <>
-      <Clock />
+      <Clock isReel={isReel} />
       <SpriteScale />
       <fog attach="fog" args={[FOG.color, FOG.near, FOG.far]} />
       <hemisphereLight args={['#ffd9b4', '#4f6a2a', 1.05]} />
@@ -72,23 +81,27 @@ export default function World({ quality = 'high' }) {
       <Sky />
       <Clouds />
       <Terrain />
-      <Grass count={REEL ? Math.round(q.grass * 0.5) : q.grass} />
-      {REEL && !location.search.includes('nog') && <RealGrass blades={q.realGrass} />}
+      <Grass count={q.grass} />
+      {isReel && !location.search.includes('nog') && <RealGrass blades={q.realGrass} />}
       <LeafSprites count={q.leaves} />
       <SpriteFlowers count={q.sprites} />
       {/* hand-built 3D species are now a supporting cast; the photo library leads */}
-      {!REEL && <Flowers density={q.flowers * 0.5} />}
+      {!isReel && <Flowers density={q.flowers * 0.5} />}
       <PhotoFlowers quality={quality} />
-      {!REEL && <Rabbits />}
+      {!isReel && <Rabbits />}
       {!location.search.includes('nob') && <Butterflies count={q.butterflies} />}
       <Pollen />
       <DriftingPetals />
       <LightRays />
-      {REEL ? <><ReelDriver /><ReelCamera /></> : <CameraDirector />}
-      {REEL && <DayNightFlowers />}
+      {isReel ? (
+        <>{REEL ? <ReelDriver /> : <ReelPlayer onFinish={onReelEnd} />}<ReelCamera /></>
+      ) : (
+        <CameraDirector skipIntro={fromReel} />
+      )}
+      {isReel && <DayNightFlowers />}
       <NightFlowers />
       <Fireflies />
-      {REEL && <FireflyHearts maxText={q.fireflyText} />}
+      {isReel && <FireflyHearts maxText={q.fireflyText} />}
       {FX && <EffectComposer multisampling={q.msaa}>
         {q.dof ? <DepthOfField worldFocusDistance={4.5} worldFocusRange={9} bokehScale={2.2} /> : <></>}
         <NightGrade />

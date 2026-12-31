@@ -119,8 +119,47 @@ export function ReelCamera() {
   return null
 }
 
+/** resets sun, fog and time-of-day uniforms back to bright interactive daylight */
+export function resetDayTime(scene) {
+  tod.uDusk.value = 0; tod.uNight.value = 0; tod.uBloomT.value = 0
+  SUN.copy(SUN_DAY)
+  FOG.color.copy(FOG_DAY)
+  if (scene?.fog) scene.fog.color.copy(FOG_DAY)
+}
+
+/** mixed mode: plays the 20 s reel once inside normal R3F loop, holds "for you", then hands off to explore */
+export function ReelPlayer({ onFinish }) {
+  const { scene } = useThree()
+  const st = useMemo(() => {
+    const fw = camPose(DUR, new THREE.Vector3(), new THREE.Vector3())
+    const yaw = 0.2
+    const fx = fw.x * Math.cos(yaw) - fw.z * Math.sin(yaw), fz = fw.x * Math.sin(yaw) + fw.z * Math.cos(yaw)
+    return { t: 0, done: false, fx, fz }
+  }, [])
+  useEffect(() => {
+    reel.t = 0
+    applyTime(0, scene)
+    updateOverlay(0)
+  }, [scene])
+  useFrame((_, dt) => {
+    if (st.done) return
+    st.t += Math.min(dt, 0.05)
+    const ct = Math.min(st.t, DUR)
+    const el = 0.05 + (CODE ? 0.3 : 0.44) * sm(10, 17, ct)
+    MOON.set(st.fx * Math.cos(el), Math.sin(el), st.fz * Math.cos(el)).normalize()
+    reel.t = ct
+    applyTime(ct, scene)
+    updateOverlay(ct)
+    if (st.t >= DUR + 2.5) {
+      st.done = true
+      onFinish?.()
+    }
+  })
+  return null
+}
+
 /** titles for the reel (DOM, over the canvas) */
-export function ReelOverlay() {
+export function ReelOverlay({ showSkip = false, onSkip }) {
   const sh = '0 2px 22px rgba(60,20,0,.45), 0 1px 3px rgba(0,0,0,.25)'
   return (
     <div id="reel-ov" style={{ position: 'fixed', left: 0, right: 0, top: 0, height: CODE ? SCENE_H : '100%', overflow: 'hidden', pointerEvents: 'none', color: '#fff', textAlign: 'center' }}>
@@ -131,7 +170,23 @@ export function ReelOverlay() {
         <div style={{ font: '600 clamp(24px, 5.5vw, 36px)/1.08 "Cormorant Garamond"', opacity: 0.95 }}>she loves flowers…</div>
         <div style={{ font: 'italic 500 clamp(19px, 4.5vw, 28px)/1.18 "Cormorant Garamond"', marginTop: 8, opacity: 0.9 }}>so I coded her a garden<br />that never wilts</div>
       </div>
-      <div id="r-wm" style={{ position: 'absolute', bottom: CODE ? 22 : 'max(env(safe-area-inset-bottom), clamp(24px, 7vh, 80px))', left: 0, right: 0, font: '600 clamp(13px, 3.2vw, 17px) Manrope', letterSpacing: 1.5, color: 'rgba(255,255,255,.68)', textShadow: '0 1px 6px rgba(0,0,0,.35)' }}>Abhi</div>
+      <div id="r-wm" style={{ position: 'absolute', bottom: CODE ? 22 : showSkip ? 'max(calc(env(safe-area-inset-bottom) + 66px), 84px)' : 'max(env(safe-area-inset-bottom), clamp(24px, 7vh, 80px))', left: 0, right: 0, font: '600 clamp(13px, 3.2vw, 17px) Manrope', letterSpacing: 1.5, color: 'rgba(255,255,255,.68)', textShadow: '0 1px 6px rgba(0,0,0,.35)' }}>Abhi</div>
+      {showSkip && (
+        <button
+          onClick={onSkip}
+          style={{
+            position: 'absolute', left: '50%', transform: 'translateX(-50%)',
+            bottom: 'max(env(safe-area-inset-bottom), 18px)',
+            pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6,
+            padding: '10px 18px', borderRadius: 999,
+            border: '1px solid rgba(255,255,255,.38)', background: 'rgba(20,24,36,.32)',
+            backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)',
+            color: '#fff', font: '600 13px/1 Manrope', letterSpacing: 0.4, cursor: 'pointer',
+          }}
+        >
+          Explore garden →
+        </button>
+      )}
     </div>
   )
 }

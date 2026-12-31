@@ -1,7 +1,11 @@
 import { create } from 'zustand'
+import { EXPLORE_ONLY } from './night/tod'
 
 // tiny shared state for UI <-> 3D. Per-frame values live in refs/uniforms, never here.
 export const useValley = create((set) => ({
+  phase: EXPLORE_ONLY ? 'explore' : 'reel',  // '/' plays the 20s reel once, then transitions to 'explore'
+  fading: false,       // soft curtain fade during reel <-> explore transitions
+  fromReel: false,     // skip the extra 8s explore intro right after finishing the reel
   started: false,      // intro flight finished
   scrolled: 0,         // 0..1 journey progress (coarse, for the UI)
   focus: null,         // { name, latin, position } while exploring a flower
